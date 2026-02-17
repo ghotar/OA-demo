@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knee OA Clinical Decision Support</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #F7F5F0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const palette = {
+      bg: "#F7F5F0",
+      card: "#FFFFFF",
+      accent: "#1B6B5A",
+      accentLight: "#E8F4F0",
+      accentDark: "#0F4A3E",
+      warm: "#C4704B",
+      warmLight: "#FDF0EB",
+      text: "#1A1A1A",
+      textMuted: "#6B6B6B",
+      border: "#E5E1DA",
+      borderFocus: "#1B6B5A",
+      danger: "#B44D4D",
+      dangerLight: "#FFF0F0",
+      yellow: "#8B7A2E",
+      yellowLight: "#FFF9E6",
+    };
+
+    const compartmentOptions = [
+      { value: "medial", label: "Medial tibiofemoral", icon: "\u{1F9B5}" },
+      { value: "lateral", label: "Lateral tibiofemoral", icon: "\u{1F9B5}" },
+      { value: "patellofemoral", label: "Patellofemoral", icon: "\u{1F9B4}" },
+      { value: "mixed", label: "Multi-compartment / diffuse", icon: "\u2695\uFE0F" },
+    ];
+
+    const severityOptions = [
+      { value: "mild", label: "Mild (KL 1\u20132)", desc: "Joint space narrowing, minor osteophytes" },
+      { value: "moderate", label: "Moderate (KL 3)", desc: "Definite osteophytes, moderate narrowing" },
+      { value: "severe", label: "Severe (KL 4)", desc: "Bone-on-bone, large osteophytes, deformity" },
+    ];
+
+    const painOptions = [
+      { value: "low", label: "Mild (NRS 1\u20133)" },
+      { value: "moderate", label: "Moderate (NRS 4\u20136)" },
+      { value: "high", label: "Severe (NRS 7\u201310)" },
+    ];
+
+    const bmiOptions = [
+      { value: "normal", label: "< 25" },
+      { value: "overweight", label: "25\u201329.9" },
+      { value: "obese", label: "30\u201334.9" },
+      { value: "very_obese", label: "\u2265 35" },
+    ];
+
+    const ageOptions = [
+      { value: "young", label: "45\u201354" },
+      { value: "middle", label: "55\u201364" },
+      { value: "older", label: "65\u201374" },
+      { value: "elderly", label: "\u2265 75" },
+    ];
+
+    const priorTxOptions = [
+      { value: "none", label: "No prior treatment" },
+      { value: "exercise_only", label: "Exercise / physio only" },
+      { value: "exercise_pharma", label: "Exercise + oral analgesia" },
+      { value: "injections", label: "Has tried injections" },
+    ];
+
+    function generatePlan(data) {
+      const { compartment, severity, pain, bmi, age, priorTx, alignment } = data;
+      const sections = [];
+
+      const braceSection = { title: "Knee Bracing", icon: "\u{1F9BF}", items: [], evidence: "" };
+      if (severity === "severe" || compartment === "mixed") {
+        braceSection.items.push({ text: "Bracing is unlikely to provide meaningful benefit in advanced multi-compartment or severe OA. Consider a neutral stabilising brace only if the patient reports instability or giving-way.", type: "caution" });
+        braceSection.evidence = "PROP OA (BMJ 2026): Compartment-specific bracing added only 3.4 points on KOOS-5 (ES 0.24) over advice + exercise at 6 months, with effect waning by 12 months. Benefit is marginal even in compartment-localised disease.";
+      } else if (compartment === "medial") {
+        braceSection.items.push({ text: "Consider a valgus unloader brace (e.g., \u00D6ssur Unloader One, DonJoy OA Nano). Aim to reduce the knee adduction moment at the medial compartment.", type: "recommendation" });
+        if (alignment === "varus") {
+          braceSection.items.push({ text: "Varus malalignment present \u2014 unloader brace has a stronger biomechanical rationale. Consider lateral wedge insoles as an adjunct or alternative.", type: "info" });
+        }
+        braceSection.evidence = "PROP OA: Largest pain effect (KOOS pain \u0394 6.13, ES 0.39) at 6 months, but clinically small. Cochrane 2015 found low-quality evidence of small benefit for valgus braces. Trial-and-brace approach is reasonable.";
+      } else if (compartment === "lateral") {
+        braceSection.items.push({ text: "Consider a varus unloader brace. Less commonly prescribed; ensure proper fitting by an orthotist.", type: "recommendation" });
+        braceSection.evidence = "Limited trial data for lateral compartment bracing specifically. PROP OA included lateral OA but did not report compartment-specific subgroup results.";
+      } else if (compartment === "patellofemoral") {
+        braceSection.items.push({ text: "Consider a patellofemoral brace (e.g., DonJoy Tru-Pull) to provide patellar realignment and anterior knee support.", type: "recommendation" });
+        braceSection.items.push({ text: "Callaghan et al. (Ann Rheum Dis 2015) showed PF bracing reduced bone marrow lesion volume and pain at 6 weeks \u2014 a stronger signal than the mixed PROP OA results.", type: "info" });
+        braceSection.evidence = "PF bracing has the most promising compartment-specific evidence. PROP OA used PF braces as one of three brace types but did not separate results.";
+      }
+      braceSection.items.push({ text: "If trialling a brace: use motivational support and scheduled follow-up at 2 weeks. Reassess at 6 months \u2014 if no meaningful improvement, discontinue.", type: "info" });
+      sections.push(braceSection);
+
+      const exerciseSection = { title: "Exercise Prescription", icon: "\u{1F3C3}", items: [], evidence: "" };
+      exerciseSection.items.push({ text: "Prescribe a structured exercise programme as first-line treatment. This is the single most effective non-pharmacologic intervention.", type: "recommendation" });
+      if (pain === "high") {
+        exerciseSection.items.push({ text: "Start with low-load, pain-contingent exercise: isometric quadriceps sets, gentle ROM, pool-based exercise if available. Progress as pain allows.", type: "recommendation" });
+      } else {
+        exerciseSection.items.push({ text: "Include quadriceps and hip abductor strengthening (2\u20133\u00D7/week), aerobic exercise (walking, cycling \u2014 150 min/week target), and flexibility/ROM work.", type: "recommendation" });
+      }
+      if (age === "elderly") {
+        exerciseSection.items.push({ text: "Incorporate balance training to reduce fall risk. Consider supervised group exercise (e.g., tai chi, ESCAPE-pain programme) for social support and adherence.", type: "info" });
+      }
+      if (compartment === "patellofemoral") {
+        exerciseSection.items.push({ text: "Emphasise VMO-targeted strengthening and avoid high-load knee flexion exercises (deep squats, lunges beyond 60\u00B0). Cycling and swimming are preferred aerobic options.", type: "recommendation" });
+      }
+      exerciseSection.items.push({ text: "Refer to physiotherapy for supervised exercise if not already done. Aim for \u22656 supervised sessions over 12 weeks (BEEP trial model).", type: "recommendation" });
+      exerciseSection.evidence = "NICE NG226 recommends exercise as core treatment. PROP OA control arm (advice + exercise instruction alone) showed substantial improvement. Multiple RCTs (BEEP, TeMPO) confirm exercise efficacy.";
+      sections.push(exerciseSection);
+
+      const weightSection = { title: "Weight Management", icon: "\u2696\uFE0F", items: [], evidence: "" };
+      if (bmi === "normal") {
+        weightSection.items.push({ text: "BMI is within normal range. Encourage maintenance of healthy weight. No specific weight loss intervention needed.", type: "info" });
+      } else if (bmi === "overweight") {
+        weightSection.items.push({ text: "Advise modest weight loss (5% of body weight). This can reduce knee loading by ~20\u201330% and provides clinically meaningful pain reduction.", type: "recommendation" });
+        weightSection.items.push({ text: "Brief dietary counselling + exercise combination is preferred. Consider referral to a dietitian if resources allow.", type: "info" });
+      } else {
+        weightSection.items.push({ text: "Weight loss is a high-priority intervention. Target \u226510% body weight reduction. Each 1 kg lost reduces knee compressive load by ~4 kg with each step.", type: "recommendation" });
+        weightSection.items.push({ text: "Consider structured weight management programme referral, dietitian involvement, and discussion of pharmacotherapy (GLP-1 agonists) or bariatric referral if BMI \u2265 40 or \u2265 35 with comorbidities.", type: "recommendation" });
+        if (bmi === "very_obese") {
+          weightSection.items.push({ text: "BMI \u2265 35 significantly increases surgical risk if arthroplasty is needed in future. Weight optimisation before any surgical consideration is essential.", type: "caution" });
+        }
+      }
+      weightSection.evidence = "Messier et al. (JAMA 2013): Diet + exercise > exercise alone for knee OA pain/function. NICE NG226 lists weight management as core treatment alongside exercise.";
+      sections.push(weightSection);
+
+      const pharmaSection = { title: "Pharmacologic Management", icon: "\u{1F48A}", items: [], evidence: "" };
+      if (pain === "low") {
+        pharmaSection.items.push({ text: "Topical NSAIDs (e.g., diclofenac gel) as first-line pharmacotherapy. Apply to the affected knee 3\u20134\u00D7/day. Preferred over oral analgesics for mild pain.", type: "recommendation" });
+      } else if (pain === "moderate") {
+        pharmaSection.items.push({ text: "Start with topical NSAIDs. If insufficient, consider oral NSAIDs at lowest effective dose for shortest duration, with gastroprotection (PPI) if risk factors present.", type: "recommendation" });
+        pharmaSection.items.push({ text: "Intra-articular corticosteroid injection can provide short-term relief (4\u20138 weeks). Limit to \u22643\u20134 per year per joint.", type: "info" });
+      } else {
+        pharmaSection.items.push({ text: "Multimodal analgesia: topical + oral NSAID (with PPI cover) + consider duloxetine (60 mg/day) for central sensitisation component.", type: "recommendation" });
+        pharmaSection.items.push({ text: "Intra-articular corticosteroid injection for acute flare management. Consider hyaluronic acid injection if corticosteroid response is short-lived (evidence is mixed but some patients respond).", type: "info" });
+        pharmaSection.items.push({ text: "Avoid opioids. Paracetamol monotherapy is not recommended (NICE NG226 \u2014 insufficient evidence of benefit in OA).", type: "caution" });
+      }
+      if (age === "elderly") {
+        pharmaSection.items.push({ text: "Use oral NSAIDs with extreme caution in patients \u226575: prioritise topical NSAIDs, check renal function, and avoid in those on anticoagulants or with cardiovascular disease.", type: "caution" });
+      }
+      if (priorTx === "injections") {
+        pharmaSection.items.push({ text: "Patient has already tried injections. If corticosteroid injections provided temporary relief, consider repeat with spacing \u22653 months. If no benefit, escalate to surgical assessment.", type: "info" });
+      }
+      pharmaSection.evidence = "NICE NG226 (2022): Topical NSAIDs first-line, oral NSAIDs second-line. Paracetamol not recommended. Opioids discouraged. Duloxetine supported by Cochrane review for OA pain.";
+      sections.push(pharmaSection);
+
+      const referralSection = { title: "Referral Triggers", icon: "\u{1F3E5}", items: [], evidence: "" };
+      if (severity === "severe") {
+        referralSection.items.push({ text: "Severe radiographic OA with persistent symptoms despite \u22653 months of multimodal conservative management \u2192 Refer to orthopaedics for arthroplasty assessment.", type: "recommendation" });
+        if (bmi === "very_obese") {
+          referralSection.items.push({ text: "Many surgical centres require BMI < 35 (some < 40) before listing for TKR. Initiate weight management pathway in parallel with surgical referral.", type: "caution" });
+        }
+      } else if (severity === "moderate" && pain === "high" && (priorTx === "exercise_pharma" || priorTx === "injections")) {
+        referralSection.items.push({ text: "Moderate OA with severe pain refractory to exercise + pharmacotherapy \u2192 Consider orthopaedic referral. May be a candidate for unicompartmental or total knee arthroplasty depending on compartmental pattern.", type: "recommendation" });
+      } else {
+        referralSection.items.push({ text: "No immediate surgical referral indicated. Continue optimising conservative management. Reassess in 3\u20136 months.", type: "info" });
+      }
+      if (age === "young" && severity !== "mild") {
+        referralSection.items.push({ text: "Young patient (45\u201354) with moderate-to-severe OA: consider rheumatology referral to exclude inflammatory arthropathy or secondary OA causes (crystal disease, prior injury, avascular necrosis).", type: "recommendation" });
+      }
+      referralSection.items.push({ text: "Red flags for urgent referral: acute hot swollen joint (rule out septic arthritis/gout), rapid functional decline, or new mechanical locking/true giving-way suggesting loose body or meniscal pathology.", type: "caution" });
+      referralSection.evidence = "NICE NG226: Refer when core treatments exhausted and surgery appropriate. BOA/BASK guidance: optimise modifiable factors before listing.";
+      sections.push(referralSection);
+
+      return sections;
+    }
+
+    function RadioGroup({ label, options, value, onChange, columns = 2 }) {
+      return (
+        <div style={{ marginBottom: 24 }}>
+          <label style={{ display: "block", fontFamily: "'Fraunces', Georgia, serif", fontWeight: 500, fontSize: 15, color: palette.text, marginBottom: 10, letterSpacing: "-0.01em" }}>{label}</label>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 8 }}>
+            {options.map((opt) => {
+              const selected = value === opt.value;
+              return (
+                <button key={opt.value} onClick={() => onChange(opt.value)} style={{
+                  padding: "10px 14px", borderRadius: 10,
+                  border: `1.5px solid ${selected ? palette.accent : palette.border}`,
+                  backgroundColor: selected ? palette.accentLight : palette.card,
+                  color: selected ? palette.accentDark : palette.text,
+                  fontFamily: "'DM Sans', sans-serif", fontSize: 13.5,
+                  fontWeight: selected ? 600 : 400, cursor: "pointer",
+                  textAlign: "left", transition: "all 0.15s ease", outline: "none",
+                }}>
+                  {opt.icon && <span style={{ marginRight: 6 }}>{opt.icon}</span>}
+                  {opt.label}
+                  {opt.desc && (<span style={{ display: "block", fontSize: 11.5, color: palette.textMuted, marginTop: 2, fontWeight: 400 }}>{opt.desc}</span>)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    function PlanCard({ section }) {
+      const typeStyles = {
+        recommendation: { bg: palette.accentLight, border: palette.accent, icon: "\u2713", iconColor: palette.accent },
+        info: { bg: "#F5F5F5", border: "#D0D0D0", icon: "\u2139", iconColor: palette.textMuted },
+        caution: { bg: palette.warmLight, border: palette.warm, icon: "\u26A0", iconColor: palette.warm },
+      };
+      return (
+        <div style={{ backgroundColor: palette.card, borderRadius: 14, padding: "22px 24px", marginBottom: 16, border: `1px solid ${palette.border}`, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+          <h3 style={{ fontFamily: "'Fraunces', Georgia, serif", fontSize: 18, fontWeight: 500, color: palette.text, margin: "0 0 16px 0", letterSpacing: "-0.02em" }}>
+            <span style={{ marginRight: 8 }}>{section.icon}</span>{section.title}
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {section.items.map((item, i) => {
+              const s = typeStyles[item.type] || typeStyles.info;
+              return (
+                <div key={i} style={{ display: "flex", gap: 10, padding: "11px 14px", borderRadius: 9, backgroundColor: s.bg, borderLeft: `3px solid ${s.border}` }}>
+                  <span style={{ fontWeight: 700, color: s.iconColor, fontSize: 14, flexShrink: 0, marginTop: 1, width: 18, textAlign: "center" }}>{s.icon}</span>
+                  <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 13.5, lineHeight: 1.55, color: palette.text }}>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+          {section.evidence && (
+            <div style={{ marginTop: 14, padding: "10px 14px", borderRadius: 8, backgroundColor: palette.yellowLight, borderLeft: `3px solid ${palette.yellow}` }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 12, color: palette.yellow, fontWeight: 600, display: "block", marginBottom: 3 }}>EVIDENCE BASIS</span>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 12.5, lineHeight: 1.5, color: palette.textMuted }}>{section.evidence}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [step, setStep] = useState(0);
+      const [data, setData] = useState({ compartment: null, severity: null, pain: null, bmi: null, age: null, priorTx: null, alignment: null });
+      const [plan, setPlan] = useState(null);
+
+      const update = (key, val) => setData((d) => ({ ...d, [key]: val }));
+      const canGenerate = data.compartment && data.severity && data.pain && data.bmi && data.age && data.priorTx;
+
+      const handleGenerate = () => { setPlan(generatePlan(data)); setStep(2); };
+      const reset = () => { setData({ compartment: null, severity: null, pain: null, bmi: null, age: null, priorTx: null, alignment: null }); setPlan(null); setStep(0); };
+
+      return (
+        <div style={{ minHeight: "100vh", backgroundColor: palette.bg, fontFamily: "'DM Sans', sans-serif", color: palette.text }}>
+          <div style={{ background: `linear-gradient(135deg, ${palette.accentDark} 0%, ${palette.accent} 100%)`, padding: "28px 24px 24px", color: "white" }}>
+            <div style={{ maxWidth: 640, margin: "0 auto" }}>
+              <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7, marginBottom: 6 }}>Clinical Decision Support</div>
+              <h1 style={{ fontFamily: "'Fraunces', Georgia, serif", fontSize: 26, fontWeight: 500, margin: 0, letterSpacing: "-0.03em", lineHeight: 1.2 }}>Knee OA Management Plan</h1>
+              <p style={{ fontSize: 13, opacity: 0.8, margin: "8px 0 0", lineHeight: 1.5 }}>Informed by PROP OA trial (BMJ 2026), NICE NG226 &amp; OARSI guidelines</p>
+            </div>
+          </div>
+          <div style={{ maxWidth: 640, margin: "0 auto", padding: "24px 16px 60px" }}>
+            <div style={{ backgroundColor: palette.dangerLight, border: `1px solid ${palette.danger}`, borderRadius: 10, padding: "12px 16px", marginBottom: 24, fontSize: 12, lineHeight: 1.5, color: palette.danger }}>
+              <strong>For educational purposes only.</strong> This tool synthesises published evidence to generate a structured management framework. It does not replace clinical judgment. No patient data is stored or transmitted.
+            </div>
+
+            {step < 2 && (
+              <div>
+                <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
+                  {["Patient Profile", "Prior Treatment"].map((s, i) => (
+                    <button key={i} onClick={() => i <= 1 && setStep(i)} style={{
+                      flex: 1, padding: "10px 0", borderRadius: 8, border: "none",
+                      backgroundColor: step === i ? palette.accent : step > i ? palette.accentLight : "#EAEAEA",
+                      color: step === i ? "white" : step > i ? palette.accent : palette.textMuted,
+                      fontFamily: "'DM Sans', sans-serif", fontSize: 12.5, fontWeight: 600,
+                      cursor: "pointer", transition: "all 0.15s ease",
+                    }}>{i + 1}. {s}</button>
+                  ))}
+                </div>
+
+                {step === 0 && (
+                  <div style={{ backgroundColor: palette.card, borderRadius: 14, padding: 24, border: `1px solid ${palette.border}` }}>
+                    <RadioGroup label="Predominant compartment involvement" options={compartmentOptions} value={data.compartment} onChange={(v) => update("compartment", v)} />
+                    <RadioGroup label="Radiographic severity (Kellgren-Lawrence)" options={severityOptions} value={data.severity} onChange={(v) => update("severity", v)} columns={1} />
+                    <RadioGroup label="Current pain severity (NRS 0\u201310)" options={painOptions} value={data.pain} onChange={(v) => update("pain", v)} columns={3} />
+                    <RadioGroup label="BMI" options={bmiOptions} value={data.bmi} onChange={(v) => update("bmi", v)} columns={4} />
+                    <RadioGroup label="Age range" options={ageOptions} value={data.age} onChange={(v) => update("age", v)} columns={4} />
+                    {(data.compartment === "medial" || data.compartment === "lateral") && (
+                      <RadioGroup label="Lower limb alignment (optional)" options={[
+                        { value: "varus", label: "Varus (bow-legged)" },
+                        { value: "valgus", label: "Valgus (knock-kneed)" },
+                        { value: "neutral", label: "Neutral" },
+                        { value: "unknown", label: "Not assessed" },
+                      ]} value={data.alignment} onChange={(v) => update("alignment", v)} />
+                    )}
+                    <button onClick={() => setStep(1)}
+                      disabled={!data.compartment || !data.severity || !data.pain || !data.bmi || !data.age}
+                      style={{
+                        width: "100%", padding: "14px 0", borderRadius: 10, border: "none",
+                        backgroundColor: (!data.compartment || !data.severity || !data.pain || !data.bmi || !data.age) ? "#D0D0D0" : palette.accent,
+                        color: "white", fontFamily: "'DM Sans', sans-serif", fontSize: 14, fontWeight: 600,
+                        cursor: (!data.compartment || !data.severity || !data.pain || !data.bmi || !data.age) ? "not-allowed" : "pointer",
+                        transition: "all 0.15s ease", marginTop: 8,
+                      }}>Continue \u2192</button>
+                  </div>
+                )}
+
+                {step === 1 && (
+                  <div style={{ backgroundColor: palette.card, borderRadius: 14, padding: 24, border: `1px solid ${palette.border}` }}>
+                    <RadioGroup label="Prior treatment tried" options={priorTxOptions} value={data.priorTx} onChange={(v) => update("priorTx", v)} columns={1} />
+                    <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+                      <button onClick={() => setStep(0)} style={{
+                        flex: 1, padding: "14px 0", borderRadius: 10,
+                        border: `1.5px solid ${palette.border}`, backgroundColor: "transparent",
+                        color: palette.textMuted, fontFamily: "'DM Sans', sans-serif",
+                        fontSize: 14, fontWeight: 500, cursor: "pointer",
+                      }}>\u2190 Back</button>
+                      <button onClick={handleGenerate} disabled={!canGenerate} style={{
+                        flex: 2, padding: "14px 0", borderRadius: 10, border: "none",
+                        backgroundColor: canGenerate ? palette.accent : "#D0D0D0",
+                        color: "white", fontFamily: "'DM Sans', sans-serif",
+                        fontSize: 14, fontWeight: 600,
+                        cursor: canGenerate ? "pointer" : "not-allowed",
+                        transition: "all 0.15s ease",
+                      }}>Generate Management Plan</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {step === 2 && plan && (
+              <div>
+                <div style={{
+                  backgroundColor: palette.card, borderRadius: 14, padding: "16px 20px",
+                  marginBottom: 20, border: `1px solid ${palette.border}`,
+                  display: "flex", flexWrap: "wrap", gap: "6px 16px", alignItems: "center",
+                }}>
+                  <span style={{ fontFamily: "'Fraunces', Georgia, serif", fontSize: 14, fontWeight: 500, marginRight: 8 }}>Patient:</span>
+                  {[
+                    ageOptions.find(o => o.value === data.age)?.label + " y/o",
+                    "BMI " + bmiOptions.find(o => o.value === data.bmi)?.label,
+                    compartmentOptions.find(o => o.value === data.compartment)?.label,
+                    severityOptions.find(o => o.value === data.severity)?.label,
+                    "Pain: " + painOptions.find(o => o.value === data.pain)?.label,
+                  ].map((tag, i) => (
+                    <span key={i} style={{
+                      fontSize: 12, padding: "4px 10px", borderRadius: 20,
+                      backgroundColor: palette.accentLight, color: palette.accentDark,
+                      fontWeight: 500, whiteSpace: "nowrap",
+                    }}>{tag}</span>
+                  ))}
+                </div>
+
+                {plan.map((section, i) => (<PlanCard key={i} section={section} />))}
+
+                <div style={{ backgroundColor: palette.card, borderRadius: 14, padding: "18px 22px", marginTop: 8, marginBottom: 16, border: `1px solid ${palette.border}` }}>
+                  <h4 style={{ fontFamily: "'Fraunces', Georgia, serif", fontSize: 15, fontWeight: 500, margin: "0 0 10px", color: palette.textMuted }}>{"\u{1F4C4}"} About the PROP OA Trial</h4>
+                  <p style={{ fontSize: 12.5, lineHeight: 1.6, color: palette.textMuted, margin: 0 }}>
+                    Holden MA et al. <em>BMJ</em> 2026;392:e086005. Multicentre UK RCT (n=466, mean age 64). Adding compartment-specific bracing + adherence support to advice/exercise/information produced a statistically significant but clinically small improvement at 6 months (KOOS-5 adjusted {"\u0394"} 3.39, 95% CI 0.96{"\u2013"}5.82, ES 0.24). Pain subscale showed the largest effect ({"\u0394"} 6.13, ES 0.39). Benefits waned by 12 months. No subgroup analyses by compartment, severity, or BMI were reported {"\u2014"} this tool extrapolates from aggregate data and existing guidelines.
+                  </p>
+                </div>
+
+                <button onClick={reset} style={{
+                  width: "100%", padding: "14px 0", borderRadius: 10,
+                  border: `1.5px solid ${palette.border}`, backgroundColor: "transparent",
+                  color: palette.textMuted, fontFamily: "'DM Sans', sans-serif",
+                  fontSize: 14, fontWeight: 500, cursor: "pointer", marginTop: 4,
+                }}>{"\u21BA"} Start New Assessment</button>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
